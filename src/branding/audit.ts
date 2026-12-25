@@ -631,6 +631,19 @@ export function auditAntiAiSlopWeb(htmlContent?: string | null): AntiSlopWebAudi
     });
   }
 
+  // 7b. Dark glassmorphism + decorative pulse dot AI-slop combo
+  const hasDarkGlass = /#0[0-9a-f]{5}/i.test(raw) && /backdrop-filter\s*:\s*[^;]*blur\(/i.test(raw);
+  const hasPulseDot = /pulse-dot|animation\s*:\s*pulse\b/i.test(raw);
+  if (hasDarkGlass && hasPulseDot) {
+    pushSignal(18, {
+      severity: "high",
+      code: "SLOP_DARK_GLASS_PULSE_COMBO",
+      tell: "Fórmula cliché de landing IA: fondo casi negro + glassmorphism blur + punto pulsante decorativo.",
+      evidence_excerpt: "dark background + backdrop-filter: blur + pulse-dot",
+      fix: "Usa un arquetipo real del nicho (ej. Bosch blanco/azul/rojo para taller técnico, clínica editorial limpia o restaurante fotográfico).",
+    });
+  }
+
   // 8. Unsourced cliché vanity stats
   const vanityStatMatch = plainText.match(
     /(?:^|\s)(?:99\.99%|10[,.]000\+\s*(?:teams|users|clientes|equipos)?|10x\s*(?:faster|m[aá]s r[aá]pido)|50[,.]000\+\s*(?:users|clientes|usuarios)?)(?=\s|[.,!?;]|$)/i,

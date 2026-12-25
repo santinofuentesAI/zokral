@@ -73,10 +73,12 @@ export interface TrailerStudioResult {
   voiceover_script_full: string;
   ffmpeg_script_sh: string;
   storyboard_md: string;
+  hyperframes_html: string;
   written_files: {
     edl_path: string | null;
     storyboard_path: string | null;
     ffmpeg_script_path: string | null;
+    hyperframes_path: string | null;
   };
 }
 
@@ -158,7 +160,13 @@ export function buildTrailerStudioBlueprint(input: TrailerStudioInput): TrailerS
     voiceover_script_full: "",
     ffmpeg_script_sh: "",
     storyboard_md: "",
-    written_files: { edl_path: null, storyboard_path: null, ffmpeg_script_path: null },
+    hyperframes_html: "",
+    written_files: {
+      edl_path: null,
+      storyboard_path: null,
+      ffmpeg_script_path: null,
+      hyperframes_path: null,
+    },
   };
 
   if (!title || !brandName || !input.hookLine.trim() || !input.revealLine.trim() || !input.ctaLine.trim()) {
@@ -350,10 +358,42 @@ export function buildTrailerStudioBlueprint(input: TrailerStudioInput): TrailerS
   ];
   const storyboardMd = storyboardLines.join("\n");
 
+  const escHtml = (v: string) =>
+    v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const hfScenes = shots
+    .map(
+      (s) =>
+        `  <section class="hf-scene hf-${s.act}" data-start="${s.start_sec}" data-duration="${s.duration_sec}" data-camera="${s.camera_motion}">\n` +
+        `    <div class="hf-act">${s.act.replace(/_/g, " ")}</div>\n` +
+        `    <h1>${escHtml(s.on_screen_text)}</h1>\n` +
+        `    <p class="hf-meta">${escHtml(brandName)} · ${formatTimecode(s.start_sec)}–${formatTimecode(s.end_sec)}</p>\n` +
+        `  </section>`
+    )
+    .join("\n");
+  const hyperframesHtml = `<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>${escHtml(title)} — HyperFrames Trailer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: ${dims.width}px; height: ${dims.height}px; overflow: hidden; background: ${bgHex}; color: ${inkHex}; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+    .hf-scene { position: absolute; inset: 0; padding: ${dims.safeMargin}px; display: flex; flex-direction: column; justify-content: center; gap: 28px; }
+    .hf-act { font-size: 28px; font-weight: 700; color: ${accentHex}; letter-spacing: 0.08em; text-transform: uppercase; }
+    .hf-scene h1 { font-size: ${format === "16:9" ? 96 : 84}px; line-height: 1.02; letter-spacing: -0.03em; max-width: 14ch; }
+    .hf-meta { font-size: 24px; opacity: 0.72; }
+  </style>
+</head>
+<body data-composition-id="zokral-trailer" data-width="${dims.width}" data-height="${dims.height}" data-duration="${totalDuration}" data-bpm="${bpm}">
+${hfScenes}
+</body>
+</html>`;
+
   const written = {
     edl_path: null as string | null,
     storyboard_path: null as string | null,
     ffmpeg_script_path: null as string | null,
+    hyperframes_path: null as string | null,
   };
 
   if (input.outputDir?.trim()) {
@@ -362,6 +402,7 @@ export function buildTrailerStudioBlueprint(input: TrailerStudioInput): TrailerS
     const edlPath = path.join(outDir, "trailer_edl.json");
     const sbPath = path.join(outDir, "TRAILER_STORYBOARD.md");
     const shPath = path.join(outDir, "build_trailer.sh");
+    const hfPath = path.join(outDir, "trailer_hyperframes.html");
     fs.writeFileSync(
       edlPath,
       JSON.stringify(
@@ -382,14 +423,16 @@ export function buildTrailerStudioBlueprint(input: TrailerStudioInput): TrailerS
     );
     fs.writeFileSync(sbPath, storyboardMd, "utf8");
     fs.writeFileSync(shPath, ffmpegScript, { encoding: "utf8", mode: 0o755 });
+    fs.writeFileSync(hfPath, hyperframesHtml, "utf8");
     written.edl_path = edlPath;
     written.storyboard_path = sbPath;
     written.ffmpeg_script_path = shPath;
+    written.hyperframes_path = hfPath;
   }
 
   return {
     status: "ready",
-    reason: `Tráiler ${archetype} (${format}, ${totalDuration}s @ ${bpm} BPM) listo con ${shots.length} planos, EDL y script FFmpeg.`,
+    reason: `Tráiler ${archetype} (${format}, ${totalDuration}s @ ${bpm} BPM) listo con ${shots.length} planos, EDL, HyperFrames HTML y script FFmpeg.`,
     archetype,
     canvas: { width: dims.width, height: dims.height, format, safe_margin_px: dims.safeMargin },
     audio_spec: { bpm, beat_duration_sec: beatSec, target_lufs: dims.lufs, sample_rate_hz: 48000 },
@@ -400,6 +443,7 @@ export function buildTrailerStudioBlueprint(input: TrailerStudioInput): TrailerS
     voiceover_script_full: voiceoverScript,
     ffmpeg_script_sh: ffmpegScript,
     storyboard_md: storyboardMd,
+    hyperframes_html: hyperframesHtml,
     written_files: written,
   };
 }

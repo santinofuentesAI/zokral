@@ -37,9 +37,11 @@ describe("Zokral Trailer Studio", () => {
       assert.ok(res.palette.contrast_ratio >= 4.5);
       assert.ok(res.ffmpeg_script_sh.includes("ffmpeg -y"));
       assert.ok(res.storyboard_md.includes("Storyboard de Tráiler"));
+      assert.ok(res.hyperframes_html.includes('data-composition-id="zokral-trailer"'));
       assert.ok(res.written_files.edl_path && fs.existsSync(res.written_files.edl_path));
       assert.ok(res.written_files.storyboard_path && fs.existsSync(res.written_files.storyboard_path));
       assert.ok(res.written_files.ffmpeg_script_path && fs.existsSync(res.written_files.ffmpeg_script_path));
+      assert.ok(res.written_files.hyperframes_path && fs.existsSync(res.written_files.hyperframes_path));
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

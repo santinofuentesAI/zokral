@@ -121,6 +121,17 @@ import {
   TrailerArchetype,
   TrailerFormat,
 } from "../../media/trailer-studio.js";
+import {
+  buildCaptionsAndSilenceTrim,
+  SilenceWindow,
+  TranscriptSegment,
+} from "../../media/caption-and-trim.js";
+import {
+  LocalDepositMethod,
+  scheduleBookingWithDeposit,
+} from "../../crm/booking-and-deposit.js";
+import { buildVerifiedPitchDeck } from "../../sales/pitch-deck-builder.js";
+import { repurposeIntoFivePack } from "../../media/content-repurposer.js";
 
 export interface JsonRpcRequest {
   jsonrpc: "2.0";
@@ -1256,7 +1267,18 @@ const RAW_MCP_TOOLS = [
         lead_endpoint_path: { type: ["string", "null"] },
         utm_source: { type: ["string", "null"] },
         utm_content: { type: ["string", "null"] },
-        tone: { type: "string", enum: ["editorial_studio", "swiss_industrial", "warm_local_craft"] },
+        tone: {
+          type: "string",
+          enum: [
+            "editorial_studio",
+            "swiss_industrial",
+            "warm_local_craft",
+            "auto_workshop_bosch",
+            "clinic_editorial",
+            "restaurant_photo_first",
+            "b2b_industrial_clean",
+          ],
+        },
         proof_facts: { type: "array", items: { type: "object" } },
         steps: { type: "array", items: { type: "object" } },
         faq_items: { type: "array", items: { type: "object" } },
@@ -1374,6 +1396,87 @@ const RAW_MCP_TOOLS = [
         accent_hex: { type: "string" },
         asset_paths: { type: "array", items: { type: "string" } },
         output_dir: { type: ["string", "null"] },
+      },
+    },
+  },
+  {
+    name: "video_captions_and_silence_trim",
+    description:
+      "Recorta silencios largos y genera subtítulos SRT y ASS en safe zone (9:16/16:9/4:5/1:1) con tiempos re-sincronizados + comando FFmpeg ejecutable (loudnorm incluido).",
+    inputSchema: {
+      type: "object",
+      required: ["input_video_path", "segments"],
+      properties: {
+        input_video_path: { type: "string" },
+        segments: { type: "array", items: { type: "object" } },
+        silences: { type: "array", items: { type: "object" } },
+        format: { type: "string", enum: ["9:16", "16:9", "4:5", "1:1"] },
+        max_chars_per_line: { type: "number" },
+        min_cut_duration_sec: { type: "number" },
+        output_dir: { type: ["string", "null"] },
+      },
+    },
+  },
+  {
+    name: "booking_schedule_and_deposit",
+    description:
+      "Agenda cita en CRM (G01) con seña anti no-show (SINPE/Stripe/SPEI/Yappy/PSE/Webpay/Bizum/ACH), exige referencia verificada para confirmar (AT18) y entrega .ics + recordatorios WhatsApp 24h/2h.",
+    inputSchema: {
+      type: "object",
+      required: ["business_id", "business_name", "customer_name", "customer_phone", "service_label", "start_iso_utc"],
+      properties: {
+        business_id: { type: "string" },
+        business_name: { type: "string" },
+        customer_name: { type: "string" },
+        customer_phone: { type: "string" },
+        service_label: { type: "string" },
+        start_iso_utc: { type: "string" },
+        duration_minutes: { type: "number" },
+        deposit_amount_minor: { type: ["number", "null"] },
+        currency: { type: "string" },
+        payment_method: {
+          type: "string",
+          enum: ["SINPE_MOVIL", "STRIPE", "SPEI", "YAPPY", "PSE", "WEBPAY", "BIZUM", "ACH"],
+        },
+        verified_payment_reference: { type: ["string", "null"] },
+        location_text: { type: ["string", "null"] },
+        idempotency_key: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "sales_build_pitch_deck",
+    description:
+      "Genera un Pitch Deck o propuesta comercial de 8 diapositivas (HTML imprimible a PDF + Markdown) alimentado estrictamente por O01/O03/O24/O26 verificadas en SQLite sin inventar tracción (G04).",
+    inputSchema: {
+      type: "object",
+      required: ["business_id"],
+      properties: {
+        business_id: { type: "string" },
+        audience_type: {
+          type: "string",
+          enum: ["investors", "bank_or_loan", "b2b_client", "strategic_partner"],
+        },
+        ask_text: { type: ["string", "null"] },
+        output_dir: { type: ["string", "null"] },
+      },
+    },
+  },
+  {
+    name: "media_repurpose_five_pack",
+    description:
+      "Convierte un tráiler o tema principal en 5 piezas listas con utm_content único para atribución O19->O26: reel 9:16, anuncio 4:5, carrusel de 5 slides, email directo y WhatsApp.",
+    inputSchema: {
+      type: "object",
+      required: ["brand_name", "topic_title", "hook_line", "core_points", "cta_line"],
+      properties: {
+        brand_name: { type: "string" },
+        topic_title: { type: "string" },
+        hook_line: { type: "string" },
+        core_points: { type: "array", items: { type: "string" } },
+        cta_line: { type: "string" },
+        offer_price_text: { type: ["string", "null"] },
+        utm_base: { type: ["string", "null"] },
       },
     },
   },
@@ -1767,8 +1870,36 @@ const TOOL_ANNOTATIONS: Record<string, McpToolAnnotation> = {
     openWorldHint: false,
   },
   trailer_build_promo_studio: {
-    title: "Estudio de Tráilers Promocionales (EDL + FFmpeg)",
+    title: "Estudio de Tráilers Promocionales (EDL + HyperFrames + FFmpeg)",
     readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  video_captions_and_silence_trim: {
+    title: "Subtítulos SRT/ASS y Recorte de Silencios FFmpeg",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  booking_schedule_and_deposit: {
+    title: "Reserva de Citas con Seña Anti No-Show e .ICS",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  sales_build_pitch_deck: {
+    title: "Generador Pitch Deck Verificable (HTML/PDF + MD)",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  media_repurpose_five_pack: {
+    title: "Derivador 1 Tema -> 5 Piezas con UTM",
+    readOnlyHint: true,
     destructiveHint: false,
     idempotentHint: true,
     openWorldHint: false,
@@ -3615,6 +3746,104 @@ export function createMcpHandler(
               accentHex: typeof args.accent_hex === "string" ? args.accent_hex : undefined,
               assetPaths,
               outputDir: typeof args.output_dir === "string" ? args.output_dir : null,
+            });
+            return { jsonrpc: "2.0", id, result: textResult(res, res.status !== "ready") };
+          }
+
+          case "video_captions_and_silence_trim": {
+            const rawSegs = Array.isArray(args.segments) ? args.segments : [];
+            const segments: TranscriptSegment[] = rawSegs.map((s) => {
+              const obj = s && typeof s === "object" ? (s as Record<string, unknown>) : {};
+              return {
+                start_sec: typeof obj.start_sec === "number" ? obj.start_sec : 0,
+                end_sec: typeof obj.end_sec === "number" ? obj.end_sec : 0,
+                text: typeof obj.text === "string" ? obj.text : "",
+              };
+            });
+            const rawSil = Array.isArray(args.silences) ? args.silences : undefined;
+            const silences: SilenceWindow[] | undefined = rawSil?.map((s) => {
+              const obj = s && typeof s === "object" ? (s as Record<string, unknown>) : {};
+              return {
+                start_sec: typeof obj.start_sec === "number" ? obj.start_sec : 0,
+                end_sec: typeof obj.end_sec === "number" ? obj.end_sec : 0,
+              };
+            });
+            const fmt =
+              args.format === "16:9" || args.format === "4:5" || args.format === "1:1"
+                ? args.format
+                : "9:16";
+            const res = buildCaptionsAndSilenceTrim({
+              inputVideoPath: requireStringArg(args, "input_video_path"),
+              segments,
+              silences,
+              format: fmt,
+              maxCharsPerLine:
+                typeof args.max_chars_per_line === "number" ? args.max_chars_per_line : undefined,
+              minCutDurationSec:
+                typeof args.min_cut_duration_sec === "number" ? args.min_cut_duration_sec : undefined,
+              outputDir: typeof args.output_dir === "string" ? args.output_dir : null,
+            });
+            return { jsonrpc: "2.0", id, result: textResult(res, res.status !== "ready") };
+          }
+
+          case "booking_schedule_and_deposit": {
+            const res = scheduleBookingWithDeposit(store, {
+              workspaceId,
+              businessId: requireStringArg(args, "business_id"),
+              businessName: requireStringArg(args, "business_name"),
+              customerName: requireStringArg(args, "customer_name"),
+              customerPhone: requireStringArg(args, "customer_phone"),
+              serviceLabel: requireStringArg(args, "service_label"),
+              startIsoUtc: requireStringArg(args, "start_iso_utc"),
+              durationMinutes:
+                typeof args.duration_minutes === "number" ? args.duration_minutes : undefined,
+              depositAmountMinor:
+                typeof args.deposit_amount_minor === "number" ? args.deposit_amount_minor : null,
+              currency: typeof args.currency === "string" ? args.currency : undefined,
+              paymentMethod:
+                typeof args.payment_method === "string"
+                  ? (args.payment_method as LocalDepositMethod)
+                  : undefined,
+              verifiedPaymentReference:
+                typeof args.verified_payment_reference === "string"
+                  ? args.verified_payment_reference
+                  : null,
+              locationText: typeof args.location_text === "string" ? args.location_text : null,
+              idempotencyKey:
+                typeof args.idempotency_key === "string" ? args.idempotency_key : undefined,
+            });
+            return { jsonrpc: "2.0", id, result: textResult(res, res.status === "invalid_input") };
+          }
+
+          case "sales_build_pitch_deck": {
+            const res = buildVerifiedPitchDeck(store, {
+              workspaceId,
+              businessId: requireStringArg(args, "business_id"),
+              audienceType:
+                args.audience_type === "investors" ||
+                args.audience_type === "bank_or_loan" ||
+                args.audience_type === "b2b_client" ||
+                args.audience_type === "strategic_partner"
+                  ? args.audience_type
+                  : undefined,
+              askText: typeof args.ask_text === "string" ? args.ask_text : null,
+              outputDir: typeof args.output_dir === "string" ? args.output_dir : null,
+            });
+            return { jsonrpc: "2.0", id, result: textResult(res, res.status !== "ready") };
+          }
+
+          case "media_repurpose_five_pack": {
+            const rawPts = Array.isArray(args.core_points) ? args.core_points : [];
+            const corePoints = rawPts.filter((v): v is string => typeof v === "string");
+            const res = repurposeIntoFivePack({
+              brandName: requireStringArg(args, "brand_name"),
+              topicTitle: requireStringArg(args, "topic_title"),
+              hookLine: requireStringArg(args, "hook_line"),
+              corePoints,
+              ctaLine: requireStringArg(args, "cta_line"),
+              offerPriceText:
+                typeof args.offer_price_text === "string" ? args.offer_price_text : null,
+              utmBase: typeof args.utm_base === "string" ? args.utm_base : null,
             });
             return { jsonrpc: "2.0", id, result: textResult(res, res.status !== "ready") };
           }

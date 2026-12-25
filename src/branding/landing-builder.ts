@@ -2,7 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { auditAntiAiSlopWeb, calculateContrastRatio, normalizeHexColor } from "./audit.js";
 
-export type LandingTone = "editorial_studio" | "swiss_industrial" | "warm_local_craft";
+export type LandingTone =
+  | "editorial_studio"
+  | "swiss_industrial"
+  | "warm_local_craft"
+  | "auto_workshop_bosch"
+  | "clinic_editorial"
+  | "restaurant_photo_first"
+  | "b2b_industrial_clean";
 
 export interface LandingBuilderInput {
   businessId: string;
@@ -83,6 +90,38 @@ const TONE_PRESETS: Record<
     accent: "#1C6A2C",
     displayFont: "'Newsreader', 'Instrument Serif', Georgia, serif",
     bodyFont: "'Source Sans 3', system-ui, sans-serif",
+  },
+  auto_workshop_bosch: {
+    background: "#FFFFFF",
+    surface: "#F6F7F9",
+    ink: "#111827",
+    accent: "#C8102E",
+    displayFont: "'Helvetica Neue', Helvetica, Arial, sans-serif",
+    bodyFont: "'Helvetica Neue', Helvetica, Arial, sans-serif",
+  },
+  clinic_editorial: {
+    background: "#FFFFFF",
+    surface: "#F2F7F6",
+    ink: "#132A2E",
+    accent: "#0F766E",
+    displayFont: "'Source Serif 4', Georgia, serif",
+    bodyFont: "'Source Sans 3', system-ui, sans-serif",
+  },
+  restaurant_photo_first: {
+    background: "#FCF9F4",
+    surface: "#F2EAE0",
+    ink: "#1C1410",
+    accent: "#9A3412",
+    displayFont: "'Fraunces', Georgia, serif",
+    bodyFont: "'Source Sans 3', system-ui, sans-serif",
+  },
+  b2b_industrial_clean: {
+    background: "#FFFFFF",
+    surface: "#F3F4F6",
+    ink: "#0F172A",
+    accent: "#004C97",
+    displayFont: "'Helvetica Neue', Helvetica, Arial, sans-serif",
+    bodyFont: "'Helvetica Neue', Helvetica, Arial, sans-serif",
   },
 };
 

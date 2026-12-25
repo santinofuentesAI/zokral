@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { auditAntiAiSlopWeb } from "../../src/branding/audit.js";
 import { buildAntiSlopLanding } from "../../src/branding/landing-builder.js";
 
 describe("Brand Anti-AI-Slop Landing Builder", () => {
@@ -68,5 +69,26 @@ describe("Brand Anti-AI-Slop Landing Builder", () => {
 
     assert.equal(res.status, "invalid_contrast");
     assert.equal(res.contrast_check.wcag_aa_passed, false);
+  });
+
+  it("supports real niche archetype auto_workshop_bosch and flags dark glass + pulse-dot AI slop combo", () => {
+    const bosch = buildAntiSlopLanding({
+      businessId: "biz_taller_real",
+      brandName: "Taller Luis Loaiza",
+      niche: "Alternadores y arrancadores",
+      cityOrCountry: "Costa Rica",
+      headline: "Reparación de alternadores y arrancadores",
+      valueProposition: "Prueba en banco antes de cambiar piezas.",
+      tone: "auto_workshop_bosch",
+      proofFacts: [{ label: "Prueba", detail: "En banco antes de entregar." }],
+      steps: [{ title: "Revisar", detail: "Medir carga y arranque." }],
+    });
+    assert.equal(bosch.status, "ready");
+    assert.equal(bosch.anti_slop_score, 100);
+
+    const slop = auditAntiAiSlopWeb(
+      `<style>body{background:#07080a;}.nav{backdrop-filter:blur(20px);}.pulse-dot{animation:pulse 2s infinite;}</style><h1>Test</h1>`
+    );
+    assert.ok(slop.detected_signals.some((s) => s.code === "SLOP_DARK_GLASS_PULSE_COMBO"));
   });
 });
