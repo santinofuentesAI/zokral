@@ -116,6 +116,11 @@ import {
   attributeCreativeRevenue,
   registerCreativeAssetForAttribution,
 } from "../../media/creative-attribution.js";
+import {
+  buildTrailerStudioBlueprint,
+  TrailerArchetype,
+  TrailerFormat,
+} from "../../media/trailer-studio.js";
 
 export interface JsonRpcRequest {
   jsonrpc: "2.0";
@@ -1336,6 +1341,42 @@ const RAW_MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "trailer_build_promo_studio",
+    description:
+      "Genera tráilers promocionales o de lanzamiento en 6 actos sincronizados a BPM: EDL JSON con timecodes, guion de voz en off (listo para ElevenLabs), storyboard Markdown, validación WCAG AA/safe zones y script FFmpeg ejecutable.",
+    inputSchema: {
+      type: "object",
+      required: ["title", "brand_name", "hook_line", "stakes_line", "reveal_line", "proof_points", "cta_line"],
+      properties: {
+        title: { type: "string" },
+        brand_name: { type: "string" },
+        archetype: {
+          type: "string",
+          enum: [
+            "product_launch",
+            "cinematic_brand",
+            "event_hype",
+            "app_demo_teaser",
+            "local_business_promo",
+          ],
+        },
+        format: { type: "string", enum: ["16:9", "9:16", "1:1", "4:5"] },
+        target_duration_sec: { type: "number", enum: [15, 30, 45, 60, 90] },
+        bpm: { type: "number" },
+        hook_line: { type: "string" },
+        stakes_line: { type: "string" },
+        reveal_line: { type: "string" },
+        proof_points: { type: "array", items: { type: "string" } },
+        cta_line: { type: "string" },
+        background_hex: { type: "string" },
+        ink_hex: { type: "string" },
+        accent_hex: { type: "string" },
+        asset_paths: { type: "array", items: { type: "string" } },
+        output_dir: { type: ["string", "null"] },
+      },
+    },
+  },
 ];
 
 export interface McpToolAnnotation {
@@ -1720,6 +1761,13 @@ const TOOL_ANNOTATIONS: Record<string, McpToolAnnotation> = {
   },
   crm_attribute_creative_revenue: {
     title: "Atribución Creativo O19 -> Lead O24 -> Venta O26",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  trailer_build_promo_studio: {
+    title: "Estudio de Tráilers Promocionales (EDL + FFmpeg)",
     readOnlyHint: false,
     destructiveHint: false,
     idempotentHint: true,
@@ -3535,6 +3583,40 @@ export function createMcpHandler(
               include_synthetic_sales: Boolean(args.include_synthetic_sales),
             });
             return { jsonrpc: "2.0", id, result: textResult(report) };
+          }
+
+          case "trailer_build_promo_studio": {
+            const rawProofs = Array.isArray(args.proof_points) ? args.proof_points : [];
+            const proofPoints = rawProofs.filter((v): v is string => typeof v === "string");
+            const rawAssets = Array.isArray(args.asset_paths) ? args.asset_paths : undefined;
+            const assetPaths = rawAssets?.filter((v): v is string => typeof v === "string");
+            const dur = args.target_duration_sec;
+            const targetDurationSec =
+              dur === 15 || dur === 30 || dur === 45 || dur === 60 || dur === 90 ? dur : undefined;
+            const res = buildTrailerStudioBlueprint({
+              title: requireStringArg(args, "title"),
+              brandName: requireStringArg(args, "brand_name"),
+              archetype:
+                typeof args.archetype === "string"
+                  ? (args.archetype as TrailerArchetype)
+                  : undefined,
+              format:
+                typeof args.format === "string" ? (args.format as TrailerFormat) : undefined,
+              targetDurationSec,
+              bpm: typeof args.bpm === "number" ? args.bpm : undefined,
+              hookLine: requireStringArg(args, "hook_line"),
+              stakesLine: requireStringArg(args, "stakes_line"),
+              revealLine: requireStringArg(args, "reveal_line"),
+              proofPoints,
+              ctaLine: requireStringArg(args, "cta_line"),
+              backgroundHex:
+                typeof args.background_hex === "string" ? args.background_hex : undefined,
+              inkHex: typeof args.ink_hex === "string" ? args.ink_hex : undefined,
+              accentHex: typeof args.accent_hex === "string" ? args.accent_hex : undefined,
+              assetPaths,
+              outputDir: typeof args.output_dir === "string" ? args.output_dir : null,
+            });
+            return { jsonrpc: "2.0", id, result: textResult(res, res.status !== "ready") };
           }
 
           default:
