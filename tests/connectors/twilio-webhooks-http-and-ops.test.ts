@@ -623,7 +623,7 @@ describe("Zokral 2026 Expansion: Twilio, Stripe Webhooks, Multimodal, Bank CSV, 
       });
       assert.equal(listHttp.status, 200);
       const listJson = (await listHttp.json()) as { result: { tools: unknown[] } };
-      assert.equal(listJson.result.tools.length, 59);
+      assert.equal(listJson.result.tools.length, 62);
 
       // Consume remaining 2 tokens (capacity = 3) -> 4th call gets 429
       await fetch(`${baseUrl}/mcp`, {

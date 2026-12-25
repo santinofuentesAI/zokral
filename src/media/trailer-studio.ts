@@ -1,6 +1,8 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { calculateContrastRatio, normalizeHexColor } from "../branding/audit.js";
+import { verifyRenderedVideoWithFfprobe, VideoQaVerifyResult } from "./video-qa-verifier.js";
 
 export type TrailerArchetype =
   | "product_launch"
@@ -58,10 +60,12 @@ export interface TrailerStudioInput {
   accentHex?: string;
   assetPaths?: string[];
   outputDir?: string | null;
+  /** When true and outputDir is set, executes build_trailer.sh with FFmpeg and validates MP4 via ffprobe. */
+  renderNow?: boolean;
 }
 
 export interface TrailerStudioResult {
-  status: "ready" | "invalid_input" | "invalid_contrast";
+  status: "ready" | "render_failed" | "invalid_input" | "invalid_contrast";
   reason: string;
   archetype: TrailerArchetype;
   canvas: { width: number; height: number; format: TrailerFormat; safe_margin_px: number };
@@ -74,11 +78,13 @@ export interface TrailerStudioResult {
   ffmpeg_script_sh: string;
   storyboard_md: string;
   hyperframes_html: string;
+  qa_verification: VideoQaVerifyResult | null;
   written_files: {
     edl_path: string | null;
     storyboard_path: string | null;
     ffmpeg_script_path: string | null;
     hyperframes_path: string | null;
+    rendered_mp4_path: string | null;
   };
 }
 
@@ -161,11 +167,13 @@ export function buildTrailerStudioBlueprint(input: TrailerStudioInput): TrailerS
     ffmpeg_script_sh: "",
     storyboard_md: "",
     hyperframes_html: "",
+    qa_verification: null,
     written_files: {
       edl_path: null,
       storyboard_path: null,
       ffmpeg_script_path: null,
       hyperframes_path: null,
+      rendered_mp4_path: null,
     },
   };
 
@@ -394,7 +402,11 @@ ${hfScenes}
     storyboard_path: null as string | null,
     ffmpeg_script_path: null as string | null,
     hyperframes_path: null as string | null,
+    rendered_mp4_path: null as string | null,
   };
+  let qaVerification: VideoQaVerifyResult | null = null;
+  let finalStatus: TrailerStudioResult["status"] = "ready";
+  let finalReason = `Tráiler ${archetype} (${format}, ${totalDuration}s @ ${bpm} BPM) listo con ${shots.length} planos, EDL, HyperFrames HTML y script FFmpeg.`;
 
   if (input.outputDir?.trim()) {
     const outDir = path.resolve(input.outputDir.trim());
@@ -428,11 +440,37 @@ ${hfScenes}
     written.storyboard_path = sbPath;
     written.ffmpeg_script_path = shPath;
     written.hyperframes_path = hfPath;
+
+    if (input.renderNow) {
+      const mp4Path = path.join(outDir, "trailer_output.mp4");
+      const run = spawnSync("bash", [shPath, mp4Path], {
+        encoding: "utf8",
+        timeout: 120_000,
+      });
+      if (run.status === 0 && fs.existsSync(mp4Path)) {
+        written.rendered_mp4_path = mp4Path;
+        qaVerification = verifyRenderedVideoWithFfprobe({
+          filePath: mp4Path,
+          expectedFormat: format,
+          minDurationSec: Math.max(1, totalDuration - 1.5),
+          requireAudio: false,
+        });
+        if (qaVerification.status === "passed") {
+          finalReason = `Tráiler renderizado y verificado con ffprobe: ${mp4Path} (${qaVerification.probe.duration_sec}s, ${qaVerification.probe.width}x${qaVerification.probe.height}, ${qaVerification.probe.video_codec}/${qaVerification.probe.pix_fmt}).`;
+        } else {
+          finalStatus = "render_failed";
+          finalReason = `Render completado pero falló QA ffprobe: ${qaVerification.reason}`;
+        }
+      } else {
+        finalStatus = "render_failed";
+        finalReason = `Falló render FFmpeg (exit ${run.status ?? "error"}): ${(run.stderr || run.error?.message || "").slice(0, 260)}`;
+      }
+    }
   }
 
   return {
-    status: "ready",
-    reason: `Tráiler ${archetype} (${format}, ${totalDuration}s @ ${bpm} BPM) listo con ${shots.length} planos, EDL, HyperFrames HTML y script FFmpeg.`,
+    status: finalStatus,
+    reason: finalReason,
     archetype,
     canvas: { width: dims.width, height: dims.height, format, safe_margin_px: dims.safeMargin },
     audio_spec: { bpm, beat_duration_sec: beatSec, target_lufs: dims.lufs, sample_rate_hz: 48000 },
@@ -444,6 +482,7 @@ ${hfScenes}
     ffmpeg_script_sh: ffmpegScript,
     storyboard_md: storyboardMd,
     hyperframes_html: hyperframesHtml,
+    qa_verification: qaVerification,
     written_files: written,
   };
 }

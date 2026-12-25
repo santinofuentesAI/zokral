@@ -132,6 +132,9 @@ import {
 } from "../../crm/booking-and-deposit.js";
 import { buildVerifiedPitchDeck } from "../../sales/pitch-deck-builder.js";
 import { repurposeIntoFivePack } from "../../media/content-repurposer.js";
+import { verifyRenderedVideoWithFfprobe } from "../../media/video-qa-verifier.js";
+import { buildVideoHooksAndPackaging } from "../../media/youtube-and-hooks.js";
+import { buildEditorialCalendar30Days } from "../../media/editorial-calendar.js";
 
 export interface JsonRpcRequest {
   jsonrpc: "2.0";
@@ -1396,6 +1399,7 @@ const RAW_MCP_TOOLS = [
         accent_hex: { type: "string" },
         asset_paths: { type: "array", items: { type: "string" } },
         output_dir: { type: ["string", "null"] },
+        render_now: { type: "boolean" },
       },
     },
   },
@@ -1477,6 +1481,58 @@ const RAW_MCP_TOOLS = [
         cta_line: { type: "string" },
         offer_price_text: { type: ["string", "null"] },
         utm_base: { type: ["string", "null"] },
+      },
+    },
+  },
+  {
+    name: "video_verify_rendered_mp4",
+    description:
+      "Inspecciona cualquier archivo de video MP4/MOV con ffprobe real: verifica existencia, peso > 0, codec (h264/hevc), pixel format (yuv420p compatible iOS/IG/TikTok), aspect ratio, duración y pista de audio.",
+    inputSchema: {
+      type: "object",
+      required: ["file_path"],
+      properties: {
+        file_path: { type: "string" },
+        expected_format: { type: "string", enum: ["9:16", "16:9", "1:1", "4:5"] },
+        min_duration_sec: { type: "number" },
+        max_duration_sec: { type: "number" },
+        require_audio: { type: "boolean" },
+      },
+    },
+  },
+  {
+    name: "video_hook_and_thumbnail_qa",
+    description:
+      "Genera 3 variantes de hook (0–2s) para test A/B, título (<60 chars móvil), concepto de miniatura (máx 3 palabras sin repetir título) y diagnóstico honesto de Thumbstop/Hold Rate sin inventar cifras (G04/G11).",
+    inputSchema: {
+      type: "object",
+      required: ["brand_name", "topic", "core_promise", "target_audience", "platform"],
+      properties: {
+        brand_name: { type: "string" },
+        topic: { type: "string" },
+        core_promise: { type: "string" },
+        proof_fact: { type: ["string", "null"] },
+        target_audience: { type: "string" },
+        platform: { type: "string", enum: ["youtube", "reels", "tiktok", "shorts"] },
+        observed_metrics: { type: "object" },
+      },
+    },
+  },
+  {
+    name: "growth_build_editorial_calendar",
+    description:
+      "Genera un calendario editorial realista de 30 días balanceado en 5 pilares con canales, formatos, utm_content único por post para atribución O19->O26 y exportación CSV/Markdown.",
+    inputSchema: {
+      type: "object",
+      required: ["brand_name", "niche", "offer_deliverable"],
+      properties: {
+        brand_name: { type: "string" },
+        niche: { type: "string" },
+        offer_deliverable: { type: "string" },
+        posts_per_week: { type: "number" },
+        start_date_iso: { type: "string" },
+        channels: { type: "array", items: { type: "string" } },
+        output_dir: { type: ["string", "null"] },
       },
     },
   },
@@ -1900,6 +1956,27 @@ const TOOL_ANNOTATIONS: Record<string, McpToolAnnotation> = {
   media_repurpose_five_pack: {
     title: "Derivador 1 Tema -> 5 Piezas con UTM",
     readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  video_verify_rendered_mp4: {
+    title: "QA Real de Video MP4 con ffprobe",
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  video_hook_and_thumbnail_qa: {
+    title: "Hooks A/B (0-2s), Miniatura y Diagnóstico Retención",
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  growth_build_editorial_calendar: {
+    title: "Calendario Editorial 30 Días con UTMs (CSV/MD)",
+    readOnlyHint: false,
     destructiveHint: false,
     idempotentHint: true,
     openWorldHint: false,
@@ -3746,6 +3823,7 @@ export function createMcpHandler(
               accentHex: typeof args.accent_hex === "string" ? args.accent_hex : undefined,
               assetPaths,
               outputDir: typeof args.output_dir === "string" ? args.output_dir : null,
+              renderNow: Boolean(args.render_now),
             });
             return { jsonrpc: "2.0", id, result: textResult(res, res.status !== "ready") };
           }
@@ -3844,6 +3922,75 @@ export function createMcpHandler(
               offerPriceText:
                 typeof args.offer_price_text === "string" ? args.offer_price_text : null,
               utmBase: typeof args.utm_base === "string" ? args.utm_base : null,
+            });
+            return { jsonrpc: "2.0", id, result: textResult(res, res.status !== "ready") };
+          }
+
+          case "video_verify_rendered_mp4": {
+            const fmt =
+              args.expected_format === "9:16" ||
+              args.expected_format === "16:9" ||
+              args.expected_format === "1:1" ||
+              args.expected_format === "4:5"
+                ? args.expected_format
+                : undefined;
+            const res = verifyRenderedVideoWithFfprobe({
+              filePath: requireStringArg(args, "file_path"),
+              expectedFormat: fmt,
+              minDurationSec:
+                typeof args.min_duration_sec === "number" ? args.min_duration_sec : undefined,
+              maxDurationSec:
+                typeof args.max_duration_sec === "number" ? args.max_duration_sec : undefined,
+              requireAudio: Boolean(args.require_audio),
+            });
+            return { jsonrpc: "2.0", id, result: textResult(res, res.status !== "passed") };
+          }
+
+          case "video_hook_and_thumbnail_qa": {
+            const obs =
+              args.observed_metrics && typeof args.observed_metrics === "object"
+                ? (args.observed_metrics as Record<string, unknown>)
+                : undefined;
+            const res = buildVideoHooksAndPackaging({
+              brandName: requireStringArg(args, "brand_name"),
+              topic: requireStringArg(args, "topic"),
+              corePromise: requireStringArg(args, "core_promise"),
+              proofFact: typeof args.proof_fact === "string" ? args.proof_fact : null,
+              targetAudience: requireStringArg(args, "target_audience"),
+              platform: requireStringArg(args, "platform") as
+                | "youtube"
+                | "reels"
+                | "tiktok"
+                | "shorts",
+              observedMetrics: obs
+                ? {
+                    impressions: typeof obs.impressions === "number" ? obs.impressions : null,
+                    three_sec_views:
+                      typeof obs.three_sec_views === "number" ? obs.three_sec_views : null,
+                    fifteen_sec_views:
+                      typeof obs.fifteen_sec_views === "number" ? obs.fifteen_sec_views : null,
+                    ctr_percent: typeof obs.ctr_percent === "number" ? obs.ctr_percent : null,
+                    verified_leads:
+                      typeof obs.verified_leads === "number" ? obs.verified_leads : null,
+                  }
+                : undefined,
+            });
+            return { jsonrpc: "2.0", id, result: textResult(res, res.status !== "ready") };
+          }
+
+          case "growth_build_editorial_calendar": {
+            const rawCh = Array.isArray(args.channels) ? args.channels : undefined;
+            const channels = rawCh?.filter((v): v is string => typeof v === "string");
+            const res = buildEditorialCalendar30Days({
+              brandName: requireStringArg(args, "brand_name"),
+              niche: requireStringArg(args, "niche"),
+              offerDeliverable: requireStringArg(args, "offer_deliverable"),
+              postsPerWeek:
+                typeof args.posts_per_week === "number" ? args.posts_per_week : undefined,
+              startDateIso:
+                typeof args.start_date_iso === "string" ? args.start_date_iso : undefined,
+              channels,
+              outputDir: typeof args.output_dir === "string" ? args.output_dir : null,
             });
             return { jsonrpc: "2.0", id, result: textResult(res, res.status !== "ready") };
           }
