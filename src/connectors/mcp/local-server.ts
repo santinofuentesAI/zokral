@@ -135,6 +135,10 @@ import { repurposeIntoFivePack } from "../../media/content-repurposer.js";
 import { verifyRenderedVideoWithFfprobe } from "../../media/video-qa-verifier.js";
 import { buildVideoHooksAndPackaging } from "../../media/youtube-and-hooks.js";
 import { buildEditorialCalendar30Days } from "../../media/editorial-calendar.js";
+import {
+  buildHumanRetentionPlanLatam,
+  LatamSpeechRegister,
+} from "../../crm/human-retention-latam.js";
 
 export interface JsonRpcRequest {
   jsonrpc: "2.0";
@@ -1536,6 +1540,26 @@ const RAW_MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "crm_build_human_retention_plan",
+    description:
+      "Genera un plan de retención humana adaptado a Latinoamérica (voseo_cr/voseo_ar/tuteo_cercano/usted_respetuoso) con 6 rituales anti-bot, guiones de nota de voz (15s), auditoría de tono robótico, reglas de handoff a humano y métricas reales de recompra O26 (G04/G11).",
+    inputSchema: {
+      type: "object",
+      required: ["business_id"],
+      properties: {
+        business_id: { type: "string" },
+        speech_register: {
+          type: "string",
+          enum: ["voseo_cr", "voseo_ar", "tuteo_cercano", "usted_respetuoso"],
+        },
+        owner_or_advisor_name: { type: ["string", "null"] },
+        loyalty_perk_text: { type: ["string", "null"] },
+        useful_tip_text: { type: ["string", "null"] },
+        inactive_days_threshold: { type: "number" },
+      },
+    },
+  },
 ];
 
 export interface McpToolAnnotation {
@@ -1977,6 +2001,13 @@ const TOOL_ANNOTATIONS: Record<string, McpToolAnnotation> = {
   growth_build_editorial_calendar: {
     title: "Calendario Editorial 30 Días con UTMs (CSV/MD)",
     readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  crm_build_human_retention_plan: {
+    title: "Plan de Retención Humana LATAM (Anti-Bot)",
+    readOnlyHint: true,
     destructiveHint: false,
     idempotentHint: true,
     openWorldHint: false,
@@ -3991,6 +4022,30 @@ export function createMcpHandler(
                 typeof args.start_date_iso === "string" ? args.start_date_iso : undefined,
               channels,
               outputDir: typeof args.output_dir === "string" ? args.output_dir : null,
+            });
+            return { jsonrpc: "2.0", id, result: textResult(res, res.status !== "ready") };
+          }
+
+          case "crm_build_human_retention_plan": {
+            const res = buildHumanRetentionPlanLatam(store, {
+              workspaceId,
+              businessId: requireStringArg(args, "business_id"),
+              speechRegister:
+                typeof args.speech_register === "string"
+                  ? (args.speech_register as LatamSpeechRegister)
+                  : undefined,
+              ownerOrAdvisorName:
+                typeof args.owner_or_advisor_name === "string"
+                  ? args.owner_or_advisor_name
+                  : null,
+              loyaltyPerkText:
+                typeof args.loyalty_perk_text === "string" ? args.loyalty_perk_text : null,
+              usefulTipText:
+                typeof args.useful_tip_text === "string" ? args.useful_tip_text : null,
+              inactiveDaysThreshold:
+                typeof args.inactive_days_threshold === "number"
+                  ? args.inactive_days_threshold
+                  : undefined,
             });
             return { jsonrpc: "2.0", id, result: textResult(res, res.status !== "ready") };
           }

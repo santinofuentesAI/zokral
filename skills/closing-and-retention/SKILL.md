@@ -43,3 +43,14 @@ El **92%** abandona en ≤4 intentos; ejecuta **6–8 toques respetuosos en 10�
 1. **Onboarding inmediato post-`Sale`:** confirmar entrega y primer resultado rápido (reduce arrepentimiento y reembolsos).
 2. **Reseña Google Maps + Referido:** justo tras confirmar satisfacción, enviar enlace directo de reseña GBP (`MC-100`).
 3. **Reactivación / Email Lifecycle:** antes de enviar secuencias masivas, verificar **SPF, DKIM, DMARC** alineado, spam `< 0.3%` y header `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (`MC-101`).
+
+### 6. Retención Humana en Latinoamérica (Anti-Bot · `Lote 12`)
+Usa `crm_build_human_retention_plan` para ejecutar los **6 rituales humanos LATAM** sin sonar automatizado:
+1. **Bienvenida cálida (0–24h):** quién atiende con nombre real, nunca un muro sin respuesta.
+2. **Check-in de uso sin venta (Día 7–14):** preguntar genuinamente cómo le fue (*prohibido vender en este toque*).
+3. **Valor útil sin promo (Día 21–30):** un consejo práctico aplicable a lo que ya compró.
+4. **Lealtad conversacional (45–60 días / recompra):** beneficio real registrado en CRM sin obligar a bajar apps ni inventar descuentos (`G04`).
+5. **Invitación natural a referido:** solo tras señal positiva o recompra (*boca a boca*).
+6. **Recontacto humano inactivo (60+ días):** saludo breve con puerta de salida limpia (cero culpa).
+- Adapta el trato al país (`voseo_cr`, `voseo_ar`, `tuteo_cercano`, `usted_respetuoso`) y usa **notas de voz de 15–25s** en momentos clave o reclamos.
+- Pasa de IA a humano de inmediato ante quejas, clientes VIP o dudas técnicas complejas.
