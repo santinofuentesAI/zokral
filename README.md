@@ -8,8 +8,8 @@
 
 [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-059669?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-10B981?style=for-the-badge&logo=typescript&logoColor=white)](./tsconfig.json)
-[![Tests](https://img.shields.io/badge/Tests-111%2F111%20Passing-10B981?style=for-the-badge)](#)
-[![Herramientas IA](https://img.shields.io/badge/Herramientas%20IA-63%20Listas-F59E0B?style=for-the-badge&logoColor=black)](#-conectar-zokral-a-tu-asistente-de-ia-claude--cursor--antigravity)
+[![Tests](https://img.shields.io/badge/Tests-113%2F113%20Passing-10B981?style=for-the-badge)](#)
+[![Herramientas IA](https://img.shields.io/badge/Herramientas%20IA-64%20Listas-F59E0B?style=for-the-badge&logoColor=black)](#-conectar-zokral-a-tu-asistente-de-ia-claude--cursor--antigravity)
 [![Subagentes](https://img.shields.io/badge/Especialistas-7%20Listos-065F46?style=for-the-badge)](#-tus-7-especialistas-listos-para-ayudarte)
 [![Regla G01-G16](https://img.shields.io/badge/Regla-Cero%20Humo-022C22?style=for-the-badge)](./AGENTS.md)
 
@@ -207,7 +207,7 @@ Después de correr `npm run build`, agrega esta configuración en tu cliente MCP
 </details>
 
 <details>
-<summary><strong>2. Las 63 Herramientas MCP de <code>zokral-mcp</code> (con <code>ToolAnnotations</code> oficiales)</strong></summary>
+<summary><strong>2. Las 64 Herramientas MCP de <code>zokral-mcp</code> (con <code>ToolAnnotations</code> oficiales)</strong></summary>
 
 Todas las herramientas declaran `annotations` (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) conforme a la especificación oficial MCP.
 
@@ -276,6 +276,7 @@ Todas las herramientas declaran `annotations` (`title`, `readOnlyHint`, `destruc
 | `video_hook_and_thumbnail_qa` | Diseña 3 variantes de hook `0–2s`, título `<60` chars, miniatura máx 3 palabras y diagnóstico honesto Thumbstop/Hold Rate (`null` si faltan datos, `G04`/`G11`). | Solo lectura · Video A/B |
 | `growth_build_editorial_calendar` | Construye calendario editorial de 30 días en 5 pilares con canales, formatos y `utm_content` únicos exportable a CSV y Markdown. | Escritura opcional · Growth |
 | `crm_build_human_retention_plan` | Plan de retención humana LATAM (`voseo_cr`/`voseo_ar`/`tuteo_cercano`/`usted_respetuoso`) con 6 rituales anti-bot, guiones de nota de voz (15s), detector de tono robótico, handoff a humano y tasa real de recompra `O26`. | Solo lectura · Retención |
+| `sales_design_promo_and_gifts` | Calcula el volumen extra requerido ante un descuento (`d / (m - d)`), evalúa costo *landed* de regalos pequeños (AliExpress/mayoreo + envío + aduana + empaque QR) y prioriza promociones que protegen margen (`G04`). | Solo lectura · Promos |
 
 </details>
 

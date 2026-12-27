@@ -54,3 +54,9 @@ Usa `crm_build_human_retention_plan` para ejecutar los **6 rituales humanos LATA
 6. **Recontacto humano inactivo (60+ días):** saludo breve con puerta de salida limpia (cero culpa).
 - Adapta el trato al país (`voseo_cr`, `voseo_ar`, `tuteo_cercano`, `usted_respetuoso`) y usa **notas de voz de 15–25s** en momentos clave o reclamos.
 - Pasa de IA a humano de inmediato ante quejas, clientes VIP o dudas técnicas complejas.
+
+### 7. Descuentos Sin Perder Dinero y Regalos Pequeños de Alto Valor Percibido
+Usa `sales_design_promo_and_gifts` antes de lanzar cualquier promoción o comprar lotes pequeños (ej. AliExpress / mayoreo):
+- **Nunca calcules un descuento sin margen real (`G04`):** si tu margen bruto es `m` y descuentas `d`, necesitas vender `d / (m - d)` más unidades solo para empatar utilidad (ej. `10%` de descuento con `30%` de margen exige **`+50%` más volumen**).
+- **Jerarquía profesional de promociones:** (1) *Bonus* de valor agregado o detalle físico (`<= 8–10%` de la contribución bruta *landed*: costo + envío + aduana + empaque QR) → (2) combo con ticket mínimo → (3) crédito para la 2da compra → (4) referido pagado solo tras `O26_Sale` → (5) descuento directo **solo** como último recurso para inventario ocioso o huecos muertos.
+- **Regla del detalle:** que sea **útil en el día a día** y coherente con el nicho (evitar chatarra), pidiendo muestras antes de comprar volumen.

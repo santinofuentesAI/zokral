@@ -139,6 +139,10 @@ import {
   buildHumanRetentionPlanLatam,
   LatamSpeechRegister,
 } from "../../crm/human-retention-latam.js";
+import {
+  designPromoAndGiftsEconomics,
+  PromoGiftNiche,
+} from "../../sales/promo-and-gifts-economics.js";
 
 export interface JsonRpcRequest {
   jsonrpc: "2.0";
@@ -1560,6 +1564,34 @@ const RAW_MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "sales_design_promo_and_gifts",
+    description:
+      "Calcula el impacto real de cualquier descuento (ΔV = d / (m - d)), bloquea recomendaciones sin precio/costo (G04), evalúa el costo landed de regalos pequeños de fidelización (AliExpress/mayoreo + envío + aduana + empaque QR) y sugiere detalles útiles por nicho + jerarquía de promociones sin perder margen.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        unit_price: { type: ["number", "null"] },
+        unit_variable_cost: { type: ["number", "null"] },
+        currency: { type: "string" },
+        proposed_discount_percent: { type: ["number", "null"] },
+        niche: {
+          type: "string",
+          enum: [
+            "auto_workshop",
+            "clinic_dental",
+            "restaurant_cafe",
+            "beauty_barber",
+            "pets",
+            "retail_fashion",
+            "b2b_services",
+          ],
+        },
+        gift_candidate: { type: ["object", "null"] },
+        target_max_gift_share_pct: { type: "number" },
+      },
+    },
+  },
 ];
 
 export interface McpToolAnnotation {
@@ -2007,6 +2039,13 @@ const TOOL_ANNOTATIONS: Record<string, McpToolAnnotation> = {
   },
   crm_build_human_retention_plan: {
     title: "Plan de Retención Humana LATAM (Anti-Bot)",
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  sales_design_promo_and_gifts: {
+    title: "Economía de Descuentos y Regalos de Fidelización",
     readOnlyHint: true,
     destructiveHint: false,
     idempotentHint: true,
@@ -4045,6 +4084,63 @@ export function createMcpHandler(
               inactiveDaysThreshold:
                 typeof args.inactive_days_threshold === "number"
                   ? args.inactive_days_threshold
+                  : undefined,
+            });
+            return { jsonrpc: "2.0", id, result: textResult(res, res.status !== "ready") };
+          }
+
+          case "sales_design_promo_and_gifts": {
+            const rawGift =
+              args.gift_candidate && typeof args.gift_candidate === "object"
+                ? (args.gift_candidate as Record<string, unknown>)
+                : null;
+            const res = designPromoAndGiftsEconomics({
+              unitPrice: typeof args.unit_price === "number" ? args.unit_price : null,
+              unitVariableCost:
+                typeof args.unit_variable_cost === "number" ? args.unit_variable_cost : null,
+              currency: typeof args.currency === "string" ? args.currency : undefined,
+              proposedDiscountPercent:
+                typeof args.proposed_discount_percent === "number"
+                  ? args.proposed_discount_percent
+                  : null,
+              niche: typeof args.niche === "string" ? (args.niche as PromoGiftNiche) : undefined,
+              giftCandidate: rawGift
+                ? {
+                    itemName:
+                      typeof rawGift.item_name === "string"
+                        ? rawGift.item_name
+                        : typeof rawGift.itemName === "string"
+                          ? rawGift.itemName
+                          : "Detalle promocional",
+                    unitCost:
+                      typeof rawGift.unit_cost === "number"
+                        ? rawGift.unit_cost
+                        : typeof rawGift.unitCost === "number"
+                          ? rawGift.unitCost
+                          : 0,
+                    shippingPerUnit:
+                      typeof rawGift.shipping_per_unit === "number"
+                        ? rawGift.shipping_per_unit
+                        : typeof rawGift.shippingPerUnit === "number"
+                          ? rawGift.shippingPerUnit
+                          : 0,
+                    importTaxPercent:
+                      typeof rawGift.import_tax_percent === "number"
+                        ? rawGift.import_tax_percent
+                        : typeof rawGift.importTaxPercent === "number"
+                          ? rawGift.importTaxPercent
+                          : 0,
+                    packagingAndQrCost:
+                      typeof rawGift.packaging_and_qr_cost === "number"
+                        ? rawGift.packaging_and_qr_cost
+                        : typeof rawGift.packagingAndQrCost === "number"
+                          ? rawGift.packagingAndQrCost
+                          : 0,
+                  }
+                : null,
+              targetMaxGiftShareOfContributionPercent:
+                typeof args.target_max_gift_share_pct === "number"
+                  ? args.target_max_gift_share_pct
                   : undefined,
             });
             return { jsonrpc: "2.0", id, result: textResult(res, res.status !== "ready") };
